@@ -10,12 +10,12 @@ function warsawDate(offsetDays = 0) {
   return d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
 }
 
-// Ostatni przebieg dnia wg harmonogramu z bot.yml ('*/15 8-15 * * *' UTC).
-// GitHub potrafi opóźniać crony, więc liczymy wszystko od 15:45 UTC w górę.
+// Ostatni przebieg dnia wg harmonogramu (Cloudflare: '0,30 8-15 * * MON-FRI' UTC).
+// Liczymy wszystko od 15:30 UTC w górę, bo zapasowy harmonogram GitHuba bywa opóźniony.
 function isLastRunOfDay() {
   const now = new Date();
   const h = now.getUTCHours(), m = now.getUTCMinutes();
-  return h > 15 || (h === 15 && m >= 45);
+  return h > 15 || (h === 15 && m >= 30);
 }
 
 // Obwieszczenia ukazują się w dni robocze (pn-pt), w weekend brak nowych cen to norma.
@@ -25,7 +25,8 @@ function isWeekdayInWarsaw() {
 }
 
 async function run() {
-  const isManual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  // Przebieg z Workera Cloudflare to workflow_dispatch z trigger=cloudflare, ale traktujemy go jak harmonogram.
+  const isManual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.BOT_TRIGGER !== 'cloudflare';
   const tomorrow = warsawDate(1);
 
   // Punkt 2: jeśli ceny na jutro są już opublikowane, nie ma czego sprawdzać.

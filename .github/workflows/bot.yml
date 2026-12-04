@@ -1,16 +1,27 @@
 name: Bot Cen Paliw PL
 
 on:
+  # Główny wyzwalacz to Worker Cloudflare (cloudflare/worker.js), który co 30 minut od 8:00 do 15:30 UTC
+  # w dni robocze uruchamia ten workflow z trigger=cloudflare. Harmonogram GitHuba zostaje jako zapas,
+  # bo GitHub potrafi go pomijać (zdarzało się, że ruszał raz na dobę o przypadkowej porze).
   schedule:
-    # Co 15 minut w godzinach 8:00-15:45 UTC (zimą 9:00-16:45, latem 10:00-17:45 czasu polskiego).
-    # W tym czasie Minister Energii publikuje w Monitorze Polskim ceny maksymalne na kolejny dzień.
-    - cron: '*/15 8-15 * * *'
-  
-  # Umożliwia ręczne uruchomienie bota jednym kliknięciem bezpośrednio z interfejsu GitHub
+    - cron: '17,47 8-15 * * 1-5'
+
+  # Ręczne uruchomienie z GitHuba (trigger=manual) albo z Workera Cloudflare (trigger=cloudflare)
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: 'Źródło uruchomienia (manual albo cloudflare)'
+        required: false
+        default: 'manual'
 
 permissions:
   contents: write
+
+# Przebiegi idą po kolei, żeby dwa naraz nie opublikowały tego samego posta.
+concurrency:
+  group: bot-cen-paliw
+  cancel-in-progress: false
 
 jobs:
   run-bot:
@@ -18,13 +29,14 @@ jobs:
 
     steps:
       - name: Klonowanie repozytorium
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
-          # Wymagane, aby zachować pełną historię commitów do późniejszego zapisu stanu bota
+          # Zawsze najnowszy main, żeby przebieg czekający w kolejce widział db.json zapisany przez poprzedni
+          ref: main
           fetch-depth: 0
 
       - name: Konfiguracja Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: 'npm'
@@ -34,11 +46,13 @@ jobs:
         id: check
         env:
           EVENT_NAME: ${{ github.event_name }}
+          TRIGGER: ${{ inputs.trigger }}
         run: |
           node -e "
             const db = require('./db.json');
             const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
-            const skip = process.env.EVENT_NAME !== 'workflow_dispatch' && db.lastPublishedMaxPriceDate >= tomorrow;
+            const manual = process.env.EVENT_NAME === 'workflow_dispatch' && process.env.TRIGGER !== 'cloudflare';
+            const skip = !manual && db.lastPublishedMaxPriceDate >= tomorrow;
             console.log('skip=' + skip);
           " >> "$GITHUB_OUTPUT"
 
@@ -56,6 +70,8 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         run: node runActionsBot.js
         env:
+          # manual = ręczne uruchomienie (błędy zgłaszane od razu), cloudflare/pusty = automatyczny przebieg
+          BOT_TRIGGER: ${{ inputs.trigger }}
           # Wyłączamy tryb symulacji w GitHub Actions, aby bot publikował na żywo
           MOCK_MODE: 'false'
           BRANDING_TEXT: '@MaksymalneCenyPaliw'

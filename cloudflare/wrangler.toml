@@ -5,10 +5,17 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 
 # Nie kasuj przy wdrożeniu zmiennych ustawionych w panelu Cloudflare.
-# Klucz PROXY_KEY ustawiaj jako sekret: npx wrangler secret put PROXY_KEY
+# Sekrety ustawiaj poleceniem: npx wrangler secret put PROXY_KEY / GITHUB_TOKEN
 keep_vars = true
 
 # Monitor Polski nie przyjmuje połączeń spoza Europy, a Worker domyślnie działa
 # najbliżej tego, kto go wywołuje (GitHub Actions = USA). Przypinamy go do Warszawy.
 [placement]
 region = "gcp:europe-central2"
+
+# Co 30 minut od 8:00 do 15:30 UTC, od poniedziałku do piątku
+# (zimą 9:00-16:30, latem 10:00-17:30 czasu polskiego). Obwieszczenia powstają zwykle
+# między 10:30 a 14:00, korekty czasem po 15:00; w weekendy nie ma nowych.
+# Gdy ceny na jutro są już opublikowane, przebieg w GitHub Actions kończy się po kilku sekundach.
+[triggers]
+crons = ["0,30 8-15 * * MON-FRI"]
