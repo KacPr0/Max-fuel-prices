@@ -1,7 +1,7 @@
 {
   "name": "fuel-price-bot",
   "version": "1.0.0",
-  "description": "Zautomatyzowany bot publikujący ceny maksymalne i prognozy paliw w Polsce na FB, IG i Twitter/X.",
+  "description": "Bot publikujący urzędowe ceny maksymalne paliw w Polsce na Facebooku, Instagramie i X.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
